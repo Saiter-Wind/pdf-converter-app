@@ -25,9 +25,31 @@ from pdf2docx import Converter
 from PIL import Image
 
 
+def _find_tesseract_cmd() -> str | None:
+    """尋找系統中的 tesseract 執行檔（含 Windows 常見預設安裝路徑）。"""
+    found = shutil.which("tesseract")
+    if found:
+        return found
+
+    if os.name == "nt":
+        candidates = [
+            Path(r"C:\Program Files\Tesseract-OCR\tesseract.exe"),
+            Path(r"C:\Program Files (x86)\Tesseract-OCR\tesseract.exe"),
+            Path(os.environ.get("LOCALAPPDATA", "")) / "Programs" / "Tesseract-OCR" / "tesseract.exe",
+        ]
+        for path in candidates:
+            if path.is_file():
+                return str(path)
+    return None
+
+
 def is_ocr_available() -> bool:
     """檢查系統是否已安裝 tesseract OCR 執行檔。"""
-    return shutil.which("tesseract") is not None
+    cmd = _find_tesseract_cmd()
+    if cmd:
+        pytesseract.pytesseract.tesseract_cmd = cmd
+        return True
+    return False
 
 
 def is_scanned_pdf(pdf_path: str, min_chars_per_page: int = 20) -> bool:

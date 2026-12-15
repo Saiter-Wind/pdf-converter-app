@@ -210,7 +210,12 @@
 
     let selectedFiles = [];
 
-    async function checkHealth() {
+    async function checkHealth(retries = 5) {
+      if (window.location.protocol === "file:") {
+        ocrBadge.textContent = "請透過 PDF-Converter.exe 開啟";
+        ocrBadge.classList.add("off");
+        return;
+      }
       try {
         const res = await fetch("/api/health");
         const data = await res.json();
@@ -218,12 +223,17 @@
           ocrBadge.textContent = "OCR 就緒";
           ocrBadge.classList.remove("off");
         } else {
-          ocrBadge.textContent = "未安裝 Tesseract";
+          ocrBadge.textContent = "未安裝 Tesseract（僅支援文字型 PDF）";
           ocrBadge.classList.add("off");
         }
       } catch {
-        ocrBadge.textContent = "無法連線";
-        ocrBadge.classList.add("off");
+        if (retries > 0) {
+          ocrBadge.textContent = "連線中...";
+          setTimeout(() => checkHealth(retries - 1), 1500);
+        } else {
+          ocrBadge.textContent = "無法連線至本機伺服器";
+          ocrBadge.classList.add("off");
+        }
       }
     }
 
