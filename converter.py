@@ -25,12 +25,30 @@ from pdf2docx import Converter
 from PIL import Image
 
 
+import sys
+
+
 def _find_tesseract_cmd() -> str | None:
-    """尋找系統中的 tesseract 執行檔（含 Windows 常見預設安裝路徑）。"""
+    """尋找 tesseract 執行檔（最優先使用同目錄隨身版，其次 PATH 與常見安裝路徑）。"""
+    # 1. 最優先：與執行檔或程式同目錄的隨身版 tesseract\tesseract.exe
+    app_dirs = [
+        Path(sys.executable).resolve().parent,
+        Path(__file__).resolve().parent,
+    ]
+    for base_dir in app_dirs:
+        bundled = base_dir / "tesseract" / "tesseract.exe"
+        if bundled.is_file():
+            tessdata_dir = bundled.parent / "tessdata"
+            if tessdata_dir.is_dir():
+                os.environ["TESSDATA_PREFIX"] = str(tessdata_dir)
+            return str(bundled)
+
+    # 2. 系統 PATH
     found = shutil.which("tesseract")
     if found:
         return found
 
+    # 3. Windows 常見預設安裝路徑
     if os.name == "nt":
         candidates = [
             Path(r"C:\Program Files\Tesseract-OCR\tesseract.exe"),
@@ -44,7 +62,7 @@ def _find_tesseract_cmd() -> str | None:
 
 
 def is_ocr_available() -> bool:
-    """檢查系統是否已安裝 tesseract OCR 執行檔。"""
+    """檢查系統或隨身包是否具備 tesseract OCR 執行檔。"""
     cmd = _find_tesseract_cmd()
     if cmd:
         pytesseract.pytesseract.tesseract_cmd = cmd
